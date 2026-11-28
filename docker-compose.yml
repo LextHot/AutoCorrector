@@ -1,4 +1,43 @@
 services:
+  # Сервер Ollama для автоматического развертывания
+  ollama:
+    image: ollama/ollama:latest
+    container_name: autocorrector_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - autocorrector_net
+
+  # Одноразовый контейнер для скачивания модели при первом запуске
+  ollama_init:
+    image: ollama/ollama:latest
+    container_name: autocorrector_ollama_init
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - MODEL_NAME=qwen2.5:7b
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Ожидание запуска Ollama..."
+        until ollama list >/dev/null 2>&1; do sleep 2; done
+        echo "Загрузка модели $$MODEL_NAME..."
+        ollama pull $$MODEL_NAME
+        echo "Модель успешно загружена!"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - autocorrector_net
+
   # Микросервис генерации и взаимодействия с Ollama
   llm_service:
     build:
@@ -39,6 +78,7 @@ services:
 
 volumes:
   autocorrector_db_data:
+  ollama_data:
 
 networks:
   autocorrector_net:

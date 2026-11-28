@@ -16,6 +16,13 @@ OLLAMA_BASE_URL = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 OLLAMA_API_URL = f"{OLLAMA_BASE_URL}/api/generate"
 MODEL = "qwen2.5:7b"
 
+# Параметры настройки модели
+LLM_OPTIONS = {
+    "temperature": float(os.getenv("LLM_TEMPERATURE", "0.15")),
+    "top_p": float(os.getenv("LLM_TOP_P", "0.4")),
+    "repeat_penalty": float(os.getenv("LLM_REPEAT_PENALTY", "1.15"))
+}
+
 # Схема данных запроса к LLM
 class CorrectionRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000, description="Исходный текст для проверки")
@@ -47,7 +54,8 @@ async def correct_text(payload: CorrectionRequest) -> CorrectionResult:
         # Получить ответ целиком, а не потоком
         "stream": False,
         # Ollama принудительно выдает валидный JSON
-        "format": "json"
+        "format": "json",
+        "options": LLM_OPTIONS
     }
 
     try:
