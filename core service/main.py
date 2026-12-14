@@ -55,6 +55,17 @@ async def create_correction(payload: OriginalText, db: AsyncSession = Depends(ge
         raise HTTPException(status_code=503, detail="Сервис LLM недоступен")
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Превышено время ожидания ответа LLM-сервиса")
+    except httpx.HTTPStatusError as exc:
+        detail = "Ошибка сервиса LLM"
+        try:
+            err_body = exc.response.json()
+            if isinstance(err_body, dict) and err_body.get("detail"):
+                detail = str(err_body["detail"])
+        except ValueError:
+            if exc.response.text:
+                detail = exc.response.text[:300]
+        status_code = exc.response.status_code if exc.response.status_code in (502, 503, 504) else 502
+        raise HTTPException(status_code=status_code, detail=detail)
 
     # Сохранение в БД
     record = CorrectionHistory(original_text=payload.text, corrected_text=llm_data["corrected_text"], explanation=llm_data["explanation"])

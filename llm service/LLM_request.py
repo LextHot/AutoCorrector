@@ -71,17 +71,32 @@ async def correct_text(payload: CorrectionRequest) -> CorrectionResult:
         raise HTTPException(status_code=503, detail="Не удалось подключиться к Ollama. Убедитесь, что сервис запущен.")
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="Время ожидания ответа от модели истекло.")
+    except httpx.HTTPStatusError as exc:
+        status_code = 504 if exc.response.status_code == 504 else 502
+        raise HTTPException(
+            status_code=status_code,
+            detail=f"Ошибка ответа Ollama (HTTP {exc.response.status_code}): {exc.response.text[:300]}"
+        )
 
     # Разбор ответа от Ollama
-    raw_response = response.json()
+    try:
+        raw_response = response.json()
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail=f"Некорректный JSON от Ollama: {exc}")
+
+    if not isinstance(raw_response, dict):
+        raise HTTPException(status_code=502, detail="Неожиданный формат ответа от Ollama")
+
     model_output_text = raw_response.get("response")
+    if not isinstance(model_output_text, str) or not model_output_text.strip():
+        raise HTTPException(status_code=502, detail="Ответ Ollama не содержит корректного поля 'response'")
 
     try:
         # Отпарсить JSON ответа модели
         parsed_json = json.loads(model_output_text)
         return CorrectionResult(**parsed_json)
     # Обработать ошибку формата ответа LLM
-    except (json.JSONDecodeError, ValueError) as exc:
+    except (json.JSONDecodeError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=502,detail=f"Модель вернула некорректную структуру: {str(exc)}. Ответ модели: {model_output_text}")
 
 # uvicorn LLM_request:app --host 127.0.0.1 --port 8001 --reload
