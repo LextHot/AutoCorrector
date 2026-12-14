@@ -25,6 +25,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let timerInterval = null;
     let copyTimeout = null;
+    let isSubmitting = false;
+
+    function setEditorLocked(locked) {
+        inputText.disabled = locked;
+        clearBtn.disabled = locked;
+        submitBtn.disabled = locked;
+    }
 
     // Управление статусом LLM
     function setLlmStatus(isBusy) {
@@ -106,11 +113,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // Отправка текста на проверку
     async function executeCorrection() {
+        if (isSubmitting) return;
+
         const text = inputText.value.trim();
         if (!text) return;
 
+        isSubmitting = true;
+        setEditorLocked(true);
         loader.classList.remove("hidden");
-        submitBtn.disabled = true;
         setLlmStatus(true);
         const start = startStopwatch();
 
@@ -136,8 +146,9 @@ document.addEventListener("DOMContentLoaded", () => {
             alert(`Ошибка: ${err.message}`);
         } finally {
             loader.classList.add("hidden");
-            submitBtn.disabled = false;
             setLlmStatus(false);
+            setEditorLocked(false);
+            isSubmitting = false;
         }
     }
 
